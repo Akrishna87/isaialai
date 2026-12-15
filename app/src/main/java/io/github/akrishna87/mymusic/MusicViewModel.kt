@@ -583,7 +583,7 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
 
     // ----- Hiding songs and folders -----
 
-    private fun setHidden(h: HiddenMusic.Hidden) {
+    private fun changeHidden(h: HiddenMusic.Hidden) {
         hidden = h
         HiddenMusic.save(getApplication(), h)
         publish(rawSongs)
@@ -592,7 +592,7 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
 
     fun hideSongs(list: List<Song>) {
         if (list.isEmpty()) return
-        setHidden(HiddenMusic.Hidden(hidden.folders, hidden.songs + list.map { it.id }))
+        changeHidden(HiddenMusic.Hidden(hidden.folders, hidden.songs + list.map { it.id }))
         messageChannel.trySend(
             (if (list.size == 1) "Hid “${list[0].title}”" else "Hid ${songCount(list.size)}") +
                 ". Settings → Hidden songs and folders brings it back.",
@@ -601,13 +601,13 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
 
     fun hideFolder(path: String) {
         if (path.isEmpty()) return
-        setHidden(HiddenMusic.Hidden(hidden.folders + path, hidden.songs))
+        changeHidden(HiddenMusic.Hidden(hidden.folders + path, hidden.songs))
         messageChannel.trySend("Hid the folder “${path.substringAfterLast('/')}”. Settings → Hidden songs and folders brings it back.")
     }
 
-    fun showSong(id: String) = setHidden(HiddenMusic.Hidden(hidden.folders, hidden.songs - id))
+    fun showSong(id: String) = changeHidden(HiddenMusic.Hidden(hidden.folders, hidden.songs - id))
 
-    fun showFolder(path: String) = setHidden(HiddenMusic.Hidden(hidden.folders - path, hidden.songs))
+    fun showFolder(path: String) = changeHidden(HiddenMusic.Hidden(hidden.folders - path, hidden.songs))
 
     // ----- Selecting several songs (long-press a song) -----
 
@@ -1046,7 +1046,7 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
             BackupSettings.apply(app, plan.settings)
             ThemeSettings.reload(app)
             // Hidden folders from the backup join the ones hidden here.
-            setHidden(HiddenMusic.Hidden(HiddenMusic.load(app).folders + hidden.folders, hidden.songs))
+            changeHidden(HiddenMusic.Hidden(HiddenMusic.load(app).folders + hidden.folders, hidden.songs))
             sort = SongSort.entries.getOrElse(prefs.getInt("sort", 0)) { SongSort.TITLE }
         }
         countsVersion++
