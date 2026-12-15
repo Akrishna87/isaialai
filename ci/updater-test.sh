@@ -43,7 +43,7 @@ adb shell pm clear "$PKG" > /dev/null
 adb shell settings put global hide_error_dialogs 1 || true
 adb shell pm grant "$PKG" android.permission.READ_MEDIA_AUDIO
 adb logcat -c
-adb shell am start -W -n "$PKG/.MainActivity"
+timeout 90 adb shell am start -W -n "$PKG/.MainActivity" || echo "(app start didn't report back in 90s; carrying on)"
 sleep 6
 dump home
 tap home "Settings"

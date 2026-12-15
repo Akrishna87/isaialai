@@ -160,7 +160,7 @@ echo "--- Launching the app (opens on Home)"
 adb shell settings put global hide_error_dialogs 1 || true
 adb shell pm grant "$PKG" android.permission.READ_MEDIA_AUDIO
 adb logcat -c
-adb shell am start -W -n "$PKG/.MainActivity"
+timeout 90 adb shell am start -W -n "$PKG/.MainActivity" || echo "(app start didn't report back in 90s; carrying on)"
 sleep 6
 dump home
 shot 1-home
@@ -412,7 +412,7 @@ shot 5-notification
 adb shell cmd statusbar collapse
 
 echo "--- Albums"
-adb shell am start -W -n "$PKG/.MainActivity"
+timeout 90 adb shell am start -W -n "$PKG/.MainActivity" || echo "(app start didn't report back in 90s; carrying on)"
 sleep 2
 dump reopened
 if grep -qi "playing from" "$OUT/reopened.xml"; then adb shell input keyevent KEYCODE_BACK; sleep 1; fi # close the full player if open
@@ -483,7 +483,7 @@ sleep 2
 dump picker-allow
 tap picker-allow "Allow"
 sleep 8
-adb shell am start -W -n "$PKG/.MainActivity" > /dev/null
+timeout 90 adb shell am start -W -n "$PKG/.MainActivity" > /dev/null || echo "(app start didn't report back in 90s; carrying on)"
 sleep 2
 dump after-add
 if ! grep -q "Music/Hidden" "$OUT/after-add.xml"; then scroll_down; dump after-add; fi
@@ -1423,7 +1423,7 @@ PY
 }
 fresh_start() { # restart the app on Home
   adb shell am force-stop "$PKG"
-  adb shell am start -W -n "$PKG/.MainActivity" > /dev/null
+  timeout 90 adb shell am start -W -n "$PKG/.MainActivity" > /dev/null || echo "(app start didn't report back in 90s; carrying on)"
   sleep 6
 }
 go_library() {
@@ -1750,7 +1750,7 @@ for _ in $(seq 1 15); do adb shell "ls '$BK/Playlists/Road Trip.m3u'" > /dev/nul
 adb shell "ls '$BK/Playlists/Road Trip.m3u'" > /dev/null 2>&1 || fail "the imported playlist wasn't added to the backup"
 adb shell pm clear "$PKG" # what uninstalling does to the app's own data
 adb shell pm grant "$PKG" android.permission.READ_MEDIA_AUDIO
-adb shell am start -W -n "$PKG/.MainActivity" > /dev/null
+timeout 90 adb shell am start -W -n "$PKG/.MainActivity" > /dev/null || echo "(app start didn't report back in 90s; carrying on)"
 sleep 8
 go_library
 chip "Playlists"
@@ -1828,7 +1828,7 @@ done
 adb shell content query --uri content://media/external/audio/media --projection title | grep -q "Tune 0" && fail "the test songs weren't removed before unpacking"
 adb shell pm clear "$PKG"
 adb shell pm grant "$PKG" android.permission.READ_MEDIA_AUDIO
-adb shell am start -W -n "$PKG/.MainActivity" > /dev/null
+timeout 90 adb shell am start -W -n "$PKG/.MainActivity" > /dev/null || echo "(app start didn't report back in 90s; carrying on)"
 sleep 8
 go_library
 open_settings
