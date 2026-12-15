@@ -132,7 +132,22 @@ private fun SongsList(vm: MusicViewModel) {
     val list = remember(vm.songs, vm.sort) { LibraryGrouping.sort(vm.songs, vm.sort) }
     var sortMenu by remember { mutableStateOf(false) }
     if (list.isEmpty()) return EmptyHint("No songs yet. Add a folder from the Folders tab, or tap Rescan on Home.")
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBottomSpace.current)) {
+    val state = rememberLazyListState()
+    // A–Z strip for long lists sorted by name (by title, or by artist).
+    val letters = remember(list, vm.sort) {
+        when {
+            list.size < A_TO_Z_FROM -> emptyList()
+            vm.sort == SongSort.TITLE -> letterPositions(list.map { it.title }, offset = 1)
+            vm.sort == SongSort.ARTIST -> letterPositions(list.map { it.artist }, offset = 1)
+            else -> emptyList()
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        state = state,
+        contentPadding = PaddingValues(bottom = LocalBottomSpace.current, end = if (letters.isEmpty()) 0.dp else 22.dp),
+    ) {
         item {
             Row(
                 Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 2.dp, bottom = 6.dp),
@@ -162,7 +177,12 @@ private fun SongsList(vm: MusicViewModel) {
             SongRow(vm, s, onClick = { vm.play(list, i, from = "All songs") })
         }
     }
+    AlphabetIndex(state, letters, Modifier.align(Alignment.CenterEnd).padding(top = 56.dp, bottom = LocalBottomSpace.current))
+    }
 }
+
+/** Lists this long get the A–Z strip. */
+private const val A_TO_Z_FROM = 20
 
 @Composable
 private fun AlbumsGrid(vm: MusicViewModel) {
@@ -229,12 +249,17 @@ private fun AlbumsGrid(vm: MusicViewModel) {
 private fun ArtistsList(vm: MusicViewModel) {
     val artists = remember(vm.songs) { LibraryGrouping.artists(vm.songs) }
     if (artists.isEmpty()) return EmptyHint("No artists yet.")
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBottomSpace.current)) {
-        items(artists, key = { it.name.lowercase() }) { a ->
-            LibraryRow(a.name, "Artist · ${songCount(a.songs.size)}", onClick = { vm.open(Screen.Artist(a.name)) }) {
-                ArtImage(a.songs.first(), Modifier.size(60.dp), sizePx = 200, shape = CircleShape)
+    val state = rememberLazyListState()
+    val letters = remember(artists) { if (artists.size < A_TO_Z_FROM) emptyList() else letterPositions(artists.map { it.name }) }
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(bottom = LocalBottomSpace.current, end = if (letters.isEmpty()) 0.dp else 22.dp)) {
+            items(artists, key = { it.name.lowercase() }) { a ->
+                LibraryRow(a.name, "Artist · ${songCount(a.songs.size)}", onClick = { vm.open(Screen.Artist(a.name)) }) {
+                    ArtImage(a.songs.first(), Modifier.size(60.dp), sizePx = 200, shape = CircleShape)
+                }
             }
         }
+        AlphabetIndex(state, letters, Modifier.align(Alignment.CenterEnd).padding(bottom = LocalBottomSpace.current))
     }
 }
 
@@ -247,13 +272,18 @@ private fun ComposersList(vm: MusicViewModel) {
                 "which most Tamil and Indian film songs have.",
         )
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBottomSpace.current)) {
+    val state = rememberLazyListState()
+    val letters = remember(composers) { if (composers.size < A_TO_Z_FROM) emptyList() else letterPositions(composers.map { it.name }) }
+    Box(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(bottom = LocalBottomSpace.current, end = if (letters.isEmpty()) 0.dp else 22.dp)) {
         items(composers, key = { it.name.lowercase() }) { c ->
             val movies = if (c.albums.size == 1) "1 movie" else "${c.albums.size} movies"
             LibraryRow(c.name, "Music director · $movies · ${songCount(c.songs.size)}", onClick = { vm.open(Screen.Composer(c.name)) }) {
                 ArtImage(c.songs.first(), Modifier.size(60.dp), sizePx = 200, shape = CircleShape)
             }
         }
+    }
+    AlphabetIndex(state, letters, Modifier.align(Alignment.CenterEnd).padding(bottom = LocalBottomSpace.current))
     }
 }
 

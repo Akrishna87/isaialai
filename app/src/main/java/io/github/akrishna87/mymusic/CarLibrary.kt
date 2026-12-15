@@ -39,7 +39,8 @@ class CarLibrary(private val context: Context) {
         val trees = AddedFolders.list(context)
         val folders = if (trees.isEmpty()) emptyList() else AddedFolders.scan(context, trees, known).songs
         val edits = SongEdits(context)
-        val songs = (phone + folders).map(edits::apply)
+        val hidden = HiddenMusic.load(context)
+        val songs = (phone + folders).map(edits::apply).filterNot(hidden::hides)
         return Snapshot(songs, songs.associateBy { it.id }, System.currentTimeMillis()).also { snapshot = it }
     }
 

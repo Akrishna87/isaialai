@@ -76,8 +76,12 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("ui", 0)
 
     // ----- Library -----
+    /** Your songs, minus hidden ones (see [HiddenMusic]). */
     var songs by mutableStateOf<List<Song>>(emptyList()); private set
     var songsById by mutableStateOf<Map<String, Song>>(emptyMap()); private set
+    /** Every song, hidden ones included (for Settings → Hidden songs and folders). */
+    var allSongs by mutableStateOf<List<Song>>(emptyList()); private set
+    var hidden by mutableStateOf(HiddenMusic.load(app)); private set
     var loading by mutableStateOf(true); private set
 
     /** Folders added with the folder picker, as (folder, path shown in the app). */
@@ -99,7 +103,8 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
     /** Where the current queue came from, shown at the top of the full player. */
     var playingFrom by mutableStateOf("Your library"); private set
     var sort by mutableStateOf(SongSort.entries.getOrElse(prefs.getInt("sort", 0)) { SongSort.TITLE })
-    var playlistPickerFor by mutableStateOf<Song?>(null)
+    /** Songs waiting to be added to a playlist (the "Add to playlist" dialog is open). */
+    var playlistPickerFor by mutableStateOf<List<Song>?>(null)
     var nameRequest by mutableStateOf<NameRequest?>(null)
     private val messageChannel = Channel<String>(Channel.BUFFERED)
     val messages = messageChannel.receiveAsFlow()
@@ -135,7 +140,7 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** A song waiting for Android's "Allow Isaialai to delete?" (see ui/App.kt). */
-    var deleteRequest by mutableStateOf<Song?>(null)
+    var deleteRequest by mutableStateOf<List<Song>?>(null)
 
     /**
      * Whether Isaialai can delete [song]'s file (Android asks you first): songs in the phone's
@@ -334,8 +339,10 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
     private fun publish(list: List<Song>) {
         rawSongs = list
         val edited = list.map(edits::apply)
-        songs = edited
-        songsById = edited.associateBy { it.id }
+        allSongs = edited
+        val shown = if (hidden.isEmpty) edited else edited.filterNot(hidden::hides)
+        songs = shown
+        songsById = shown.associateBy { it.id }
         loading = false
         syncFromPlayer()
     }
@@ -410,12 +417,14 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
 
     fun selectSection(s: Section) {
         showPlayer = false
+        clearSelection()
         // Tapping the section you're already in goes back to its start, like other music apps.
         if (s != section || screens.isNotEmpty()) screens.clear()
         section = s
     }
 
     fun selectChip(c: LibraryChip) {
+        clearSelection()
         libraryChip = c
         prefs.edit().putString("chipName", c.name).apply()
     }
@@ -427,6 +436,7 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
 
     fun open(screen: Screen) {
         showPlayer = false
+        clearSelection()
         screens += screen
     }
 
@@ -558,6 +568,64 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
         c.setMediaItems(list.map { it.toMediaItem() }, startIndex, 0L)
         c.prepare()
         c.play()
+    }
+
+    /** Queues several songs, in this order: right after the current song ([next]) or at the end. */
+    fun enqueueAll(list: List<Song>, next: Boolean) {
+        val c = controller ?: return
+        if (list.isEmpty()) return
+        // "Play next" puts each song right after the current one, so send them last first.
+        for (song in if (next) list.asReversed() else list) {
+            c.sendCustomCommand(SessionCommand(PlaybackService.CMD_ENQUEUE, Bundle.EMPTY), song.toBundle().apply { putBoolean("next", next) })
+        }
+        messageChannel.trySend("${songCount(list.size)} ${if (next) "play next" else "added to the queue"}")
+    }
+
+    // ----- Hiding songs and folders -----
+
+    private fun changeHidden(h: HiddenMusic.Hidden) {
+        hidden = h
+        HiddenMusic.save(getApplication(), h)
+        publish(rawSongs)
+        requestBackup()
+    }
+
+    fun hideSongs(list: List<Song>) {
+        if (list.isEmpty()) return
+        changeHidden(HiddenMusic.Hidden(hidden.folders, hidden.songs + list.map { it.id }))
+        messageChannel.trySend(
+            (if (list.size == 1) "Hid “${list[0].title}”" else "Hid ${songCount(list.size)}") +
+                ". Settings → Hidden songs and folders brings it back.",
+        )
+    }
+
+    fun hideFolder(path: String) {
+        if (path.isEmpty()) return
+        changeHidden(HiddenMusic.Hidden(hidden.folders + path, hidden.songs))
+        messageChannel.trySend("Hid the folder “${path.substringAfterLast('/')}”. Settings → Hidden songs and folders brings it back.")
+    }
+
+    fun showSong(id: String) = changeHidden(HiddenMusic.Hidden(hidden.folders, hidden.songs - id))
+
+    fun showFolder(path: String) = changeHidden(HiddenMusic.Hidden(hidden.folders - path, hidden.songs))
+
+    // ----- Selecting several songs (long-press a song) -----
+
+    /** Song ids picked, in the order they were picked; empty when not selecting. */
+    var selection by mutableStateOf<List<String>>(emptyList()); private set
+    val selecting: Boolean get() = selection.isNotEmpty()
+    val selectedSongs: List<Song> get() = selection.mapNotNull { songsById[it] }
+
+    fun toggleSelect(song: Song) {
+        selection = if (song.id in selection) selection - song.id else selection + song.id
+    }
+
+    fun selectAll(list: List<Song>) {
+        selection = selection + list.map { it.id }.filter { it !in selection }
+    }
+
+    fun clearSelection() {
+        selection = emptyList()
     }
 
     fun enqueue(song: Song, next: Boolean) {
@@ -772,15 +840,21 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
 
     // ----- Playlists -----
 
-    fun addToPlaylist(playlistId: String, song: Song) {
+    fun addToPlaylist(playlistId: String, songs: List<Song>) {
         val p = playlists.get(playlistId) ?: return
-        val added = playlists.add(playlistId, listOf(song.id))
-        messageChannel.trySend(if (added > 0) "Added to “${p.name}”" else "Already in “${p.name}”")
+        val added = playlists.add(playlistId, songs.map { it.id })
+        messageChannel.trySend(
+            when {
+                added == 0 -> if (songs.size == 1) "Already in “${p.name}”" else "All already in “${p.name}”"
+                songs.size == 1 -> "Added to “${p.name}”"
+                else -> "Added ${songCount(added)} to “${p.name}”"
+            },
+        )
     }
 
-    fun createPlaylist(name: String, with: Song? = null) {
-        val p = playlists.create(name, listOfNotNull(with?.id))
-        messageChannel.trySend(if (with != null) "Added to “${p.name}”" else "Created “${p.name}”")
+    fun createPlaylist(name: String, with: List<Song> = emptyList()) {
+        val p = playlists.create(name, with.map { it.id }.distinct())
+        messageChannel.trySend(if (with.isNotEmpty()) "Added to “${p.name}”" else "Created “${p.name}”")
     }
 
     /** Moves a song within a playlist ([from] and [to] are positions in [shown], the list on screen). */
@@ -971,6 +1045,8 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
         if (withSettings && plan.settings != null) {
             BackupSettings.apply(app, plan.settings)
             ThemeSettings.reload(app)
+            // Hidden folders from the backup join the ones hidden here.
+            changeHidden(HiddenMusic.Hidden(HiddenMusic.load(app).folders + hidden.folders, hidden.songs))
             sort = SongSort.entries.getOrElse(prefs.getInt("sort", 0)) { SongSort.TITLE }
         }
         countsVersion++

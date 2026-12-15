@@ -44,6 +44,16 @@ A one-line-per-feature list, ready to share, is in [FEATURES.md](FEATURES.md).
   listens; Isaialai never uses the microphone itself). Search forgives
   spelling, so "ilayaraja", "Ilaiyaraaja", "thalapathy" / "Talapathi" and "AR
   Rahman" / "A.R. Rahman" all find the same songs, typed or spoken.
+- **Select several songs**: long-press a song, then tap more. The bar at the
+  top plays them, plays them next, adds them to a playlist, or (⋮) adds them
+  to the queue or Liked songs, hides them or deletes them. Back or ✕ stops.
+- **A–Z strip**: long Songs, Artists and Music director lists have a strip of
+  letters down the right; tap or slide on it to jump to a letter.
+- **Hide songs and folders**: a song's ⋮ → **Hide song**, or the hide button
+  on a folder's page, keeps voice notes, recordings or any song out of your
+  library, search, shuffle, mixes, autoplay and Android Auto. Nothing is
+  deleted. Settings → **Hidden songs and folders** shows them again. Hidden
+  folders are in the backup.
 - **Your Library** has filter chips for Songs, Albums, Artists, Composers,
   Folders and Playlists. The ⋮ menu has **Your cuts** (songs you cut) and
   **Find duplicate songs**. A song's ⋮ menu has **Delete from phone…**

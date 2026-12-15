@@ -72,6 +72,8 @@ fun SettingsScreen(vm: MusicViewModel) {
             item { SettingsCard { BoostControls(vm) } }
             item { SettingsHeading("Home screen") }
             item { HomeLayoutCard(vm) }
+            item { SettingsHeading("Hidden songs and folders") }
+            item { HiddenCard(vm) }
             item { SettingsHeading("Backup & restore") }
             item { BackupCard(vm) }
             item { SettingsHeading("Tools") }
@@ -369,5 +371,45 @@ fun BoostControls(vm: MusicViewModel) {
             color = MaterialTheme.colorScheme.primary,
             fontSize = 13.sp,
         )
+    }
+}
+
+/** Songs and folders you hid, each with Show to bring it back. */
+@Composable
+private fun HiddenCard(vm: MusicViewModel) {
+    val hidden = vm.hidden
+    val songs = remember(hidden, vm.allSongs) {
+        val byId = vm.allSongs.associateBy { it.id }
+        hidden.songs.mapNotNull { byId[it] }.sortedBy { it.title.lowercase() }
+    }
+    SettingsCard {
+        if (hidden.folders.isEmpty() && songs.isEmpty()) {
+            Text(
+                "Nothing hidden. To keep voice notes, recordings or any song out of your library, shuffle and mixes, " +
+                    "use a song's ⋮ menu → Hide song, or the hide button on a folder's page. They stay on your phone.",
+                color = Palette.SubText,
+                fontSize = 13.sp,
+            )
+            return@SettingsCard
+        }
+        Text("Kept out of your library, search, shuffle, mixes and Android Auto. They're still on your phone.", color = Palette.SubText, fontSize = 13.sp)
+        hidden.folders.sorted().forEach { path ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(path.substringAfterLast('/'), fontWeight = FontWeight.SemiBold)
+                    Text("Folder · $path", color = Palette.SubText, fontSize = 12.sp)
+                }
+                TextButton(onClick = { vm.showFolder(path) }) { Text("Show") }
+            }
+        }
+        songs.forEach { s ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(s.title, fontWeight = FontWeight.SemiBold)
+                    Text("Song · ${s.subtitle}", color = Palette.SubText, fontSize = 12.sp)
+                }
+                TextButton(onClick = { vm.showSong(s.id) }) { Text("Show") }
+            }
+        }
     }
 }

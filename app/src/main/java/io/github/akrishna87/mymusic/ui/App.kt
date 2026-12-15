@@ -222,6 +222,8 @@ private fun Shell(vm: MusicViewModel) {
         ) {
             EqualizerScreen(vm)
         }
+        // Long-press a song to pick several: their actions show across the top.
+        if (!vm.showPlayer || vm.currentId == null) SelectionBar(vm, Modifier.align(Alignment.TopCenter))
         SnackbarHost(
             snackbar,
             Modifier.align(Alignment.BottomCenter).padding(bottom = bottomSpace - 8.dp),
