@@ -37,6 +37,9 @@
 ⏯️ Continue where you left off, with a Continue listening row on Home.
 🎬 Downloaded songs grouped by movie, not lumped into one "Download" album.
 🧹 Duplicate finder to clean up songs saved twice.
+☑️ Long-press to select many songs: play, queue, add to a playlist, like, hide or delete them together.
+🙈 Hide folders or songs (voice notes, recordings) from your library without deleting them.
+🔤 A–Z strip to jump through long song and artist lists.
 🗑️ Delete any song from its ⋮ menu (Android asks first), and find your cut songs under Library ⋮ → Your cuts.
 💾 Automatic backup of playlists, likes, play counts and settings to a folder in Download, with no internet.
 📲 Move to a new phone by copying that folder with any file manager, then tap Restore.

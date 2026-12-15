@@ -288,7 +288,7 @@ object BackupFile {
 /** Your choices that go in a backup: theme and sound settings (nothing about this phone itself). */
 object BackupSettings {
     /** Theme and accent colour, lock-screen player, song sort, Home's rows and start tab, kept in the "ui" preferences. */
-    val UI_KEYS = listOf("theme", "wallpaperColors", "lockScreenPlayer", "sort", "accent", "homeSections", "homeHidden", "startSection")
+    val UI_KEYS = listOf("theme", "wallpaperColors", "lockScreenPlayer", "sort", "accent", "homeSections", "homeHidden", "startSection", HiddenMusic.KEY_FOLDERS)
 
     fun snapshot(context: android.content.Context): JSONObject {
         fun pick(prefs: android.content.SharedPreferences, keys: List<String>) = JSONObject().apply {
@@ -311,7 +311,7 @@ object BackupSettings {
                     is Boolean -> e.putBoolean(k, v)
                     is Int -> e.putInt(k, limit(k, v))
                     is Long -> e.putInt(k, limit(k, v.toInt()))
-                    is String -> e.putString(k, v.take(500))
+                    is String -> e.putString(k, v.take(if (k == HiddenMusic.KEY_FOLDERS) 20_000 else 500))
                 }
             }
             e.apply()

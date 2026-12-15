@@ -1872,6 +1872,102 @@ echo "playlist after unpacking and restoring: $(playlist_order unzip-order)"
 [ "$(playlist_order unzip-order)" = "Tune 01 Tune 02 Tune 03" ] || fail "the playlist doesn't find the unpacked songs"
 echo "PASS: on a new phone, the zip puts the songs back in their folders and brings the playlists with them"
 
+echo "--- Select several songs (long-press)"
+long_press() { # long_press <dump> <text>: press and hold on it
+  local xy
+  xy=$(python3 "$HERE/find_text.py" "$OUT/$1.xml" "$2" exact) || fail "couldn't find '$2' to long-press"
+  adb shell input swipe $xy $xy 900
+}
+fresh_start
+go_library
+chip "Songs"
+sleep 2
+dump sel-songs
+long_press sel-songs "Smoke Song 2"
+sleep 1
+dump sel-one
+shot 90-select-one
+grep -q 'text="1 selected"' "$OUT/sel-one.xml" || fail "long-pressing a song didn't start selecting"
+tap sel-one "Smoke Song 3" exact
+sleep 1
+dump sel-two
+grep -q 'text="2 selected"' "$OUT/sel-two.xml" || fail "tapping another song while selecting didn't select it"
+tap sel-two "Play selected"
+sleep 4
+dump sel-done
+grep -q 'selected"' "$OUT/sel-done.xml" && fail "the selection bar stayed after playing the selection"
+case "$(now_playing)" in "Smoke Song 2"*) ;; *) fail "playing the selection didn't start with the first song picked ($(now_playing))" ;; esac
+echo "PASS: long-press picks songs, tapping picks more, and the selection can be played"
+
+echo "--- A–Z strip"
+dump az-songs
+if ! grep -q 'text="A–Z"' "$OUT/az-songs.xml"; then
+  tap az-songs "$(grep -o 'text="\(Artist\|Newest\)"' "$OUT/az-songs.xml" | head -1 | cut -d'"' -f2)" exact
+  sleep 1
+  dump az-sort
+  tap az-sort "A–Z" exact
+  sleep 2
+  dump az-songs
+fi
+python3 "$HERE/find_text.py" "$OUT/az-songs.xml" "T" exact > /dev/null || fail "the Songs list has no A–Z strip"
+tap az-songs "T" exact
+sleep 2
+dump az-jumped
+shot 91-a-to-z
+TOP=$(python3 - "$OUT/az-jumped.xml" <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+best = None
+for n in ET.parse(sys.argv[1]).iter("node"):
+    d = n.get("content-desc") or ""
+    if d.startswith("More options for "):
+        y = int(re.findall(r"\d+", n.get("bounds"))[1])
+        if best is None or y < best[0]: best = (y, d[len("More options for "):])
+print(best[1] if best else "")
+PY
+)
+echo "first song after jumping to T: $TOP"
+case "$TOP" in T*|t*) ;; *) fail "tapping T in the A–Z strip didn't jump to the songs starting with T ($TOP)" ;; esac
+echo "PASS: the A–Z strip jumps to a letter"
+
+echo "--- Hide a song and a folder, then show them again"
+adb shell input swipe $((W / 2)) $((H * 30 / 100)) $((W / 2)) $((H * 85 / 100)) 200 # back to the top
+sleep 1
+on_screen "Loud Song"
+menu_item on-screen "Loud Song" "Hide song"
+sleep 2
+dump hidden-song
+grep -q 'text="Loud Song"' "$OUT/hidden-song.xml" && fail "the hidden song is still in the Songs list"
+on_screen "Tune 01"
+menu_item on-screen "Tune 01" "Go to folder"
+sleep 2
+dump tune-folder
+tap tune-folder "Hide this folder"
+sleep 2
+dump hidden-folder
+grep -q 'text="Tune 01"' "$OUT/hidden-folder.xml" && fail "songs in the hidden folder are still listed"
+echo "PASS: a song and a folder can be hidden"
+open_settings
+on_screen "Hidden songs and folders"
+on_screen "ShuffleTest"
+dump hidden-list
+shot 92-hidden-settings
+grep -q 'text="Loud Song"' "$OUT/hidden-list.xml" || { scroll_step; dump hidden-list; }
+grep -q 'text="Loud Song"' "$OUT/hidden-list.xml" || fail "Settings doesn't list the hidden song"
+tap hidden-list "Show" exact
+sleep 2
+dump hidden-list2
+tap hidden-list2 "Show" exact
+sleep 2
+dump hidden-none
+grep -q "Nothing hidden" "$OUT/hidden-none.xml" || fail "Show didn't bring the hidden song and folder back"
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+chip "Songs"
+sleep 2
+on_screen "Loud Song"
+on_screen "Tune 01"
+echo "PASS: Settings → Hidden songs and folders shows them again"
+
 echo "--- Android Auto"
 # Android prints the service either as "pkg/.PlaybackService" or "name=pkg.PlaybackService".
 adb shell cmd package query-services -a androidx.media3.session.MediaLibraryService > "$OUT/library-services.txt"

@@ -7,7 +7,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -112,6 +114,7 @@ fun IconTile(icon: ImageVector, brushKey: String?, modifier: Modifier = Modifier
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SongRow(
     vm: MusicViewModel,
@@ -125,16 +128,27 @@ fun SongRow(
     extraMenu: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
 ) {
     val playing = vm.currentId == song.id
+    val selected = song.id in vm.selection
     var menu by remember { mutableStateOf(false) }
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else Color.Transparent)
+            // Long-press picks the song (then taps pick more); see SelectionBar.
+            .combinedClickable(
+                onClick = { if (vm.selecting) vm.toggleSelect(song) else onClick() },
+                onLongClick = { vm.toggleSelect(song) },
+                onLongClickLabel = "Select",
+            )
             .padding(start = 16.dp, end = 4.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        if (number != null) {
+        if (selected) {
+            Box(Modifier.size(if (number != null) 24.dp else 50.dp), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.CheckCircle, contentDescription = "Selected", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
+            }
+        } else if (number != null) {
             Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) {
                 if (playing) {
                     Icon(Icons.Rounded.GraphicEq, contentDescription = "Playing", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
@@ -192,13 +206,13 @@ fun SongMenu(
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         extra?.invoke(this, onDismiss)
         if (deleteFirst && vm.canDelete(song)) {
-            MenuItem("Delete from phone…", Icons.Rounded.DeleteOutline) { onDismiss(); vm.deleteRequest = song }
+            MenuItem("Delete from phone…", Icons.Rounded.DeleteOutline) { onDismiss(); vm.deleteRequest = listOf(song) }
         }
         val liked = vm.isLiked(song)
         MenuItem(if (liked) "Remove from Liked songs" else "Like", if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder) { onDismiss(); vm.toggleLike(song) }
         MenuItem("Play next", Icons.Rounded.SkipNext) { onDismiss(); vm.enqueue(song, next = true) }
         MenuItem("Add to queue", Icons.Rounded.AddToQueue) { onDismiss(); vm.enqueue(song, next = false) }
-        MenuItem("Add to playlist…", Icons.AutoMirrored.Rounded.PlaylistAdd) { onDismiss(); vm.playlistPickerFor = song }
+        MenuItem("Add to playlist…", Icons.AutoMirrored.Rounded.PlaylistAdd) { onDismiss(); vm.playlistPickerFor = listOf(song) }
         MenuItem("Instant mix", Icons.Rounded.AutoAwesome) { onDismiss(); vm.instantMix(song) }
         if (AlbumNames.hasAlbum(song)) {
             MenuItem("Go to album", Icons.Rounded.Album) { onDismiss(); vm.open(Screen.Album(song.albumKey)) }
@@ -215,8 +229,9 @@ fun SongMenu(
         if (playlistId != null) {
             MenuItem("Remove from this playlist", Icons.Rounded.RemoveCircleOutline) { onDismiss(); vm.playlists.remove(playlistId, song.id) }
         }
+        MenuItem("Hide song", Icons.Rounded.VisibilityOff) { onDismiss(); vm.hideSongs(listOf(song)) }
         if (!deleteFirst && vm.canDelete(song)) {
-            MenuItem("Delete from phone…", Icons.Rounded.DeleteOutline) { onDismiss(); vm.deleteRequest = song }
+            MenuItem("Delete from phone…", Icons.Rounded.DeleteOutline) { onDismiss(); vm.deleteRequest = listOf(song) }
         }
     }
 }
@@ -345,11 +360,11 @@ fun SeekBar(
 }
 
 @Composable
-fun PlaylistPickerDialog(vm: MusicViewModel, song: Song) {
+fun PlaylistPickerDialog(vm: MusicViewModel, songs: List<Song>) {
     AlertDialog(
         onDismissRequest = { vm.playlistPickerFor = null },
         containerColor = Palette.Elevated,
-        title = { Text("Add to playlist") },
+        title = { Text(if (songs.size == 1) "Add to playlist" else "Add ${songCount(songs.size)} to playlist") },
         text = {
             LazyColumn {
                 item {
@@ -359,7 +374,7 @@ fun PlaylistPickerDialog(vm: MusicViewModel, song: Song) {
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         modifier = Modifier.clickable {
                             vm.playlistPickerFor = null
-                            vm.nameRequest = NameRequest("New playlist", "") { vm.createPlaylist(it, song) }
+                            vm.nameRequest = NameRequest("New playlist", "") { vm.createPlaylist(it, songs) }
                         },
                     )
                 }
@@ -372,7 +387,7 @@ fun PlaylistPickerDialog(vm: MusicViewModel, song: Song) {
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         modifier = Modifier.clickable {
                             vm.playlistPickerFor = null
-                            vm.addToPlaylist(p.id, song)
+                            vm.addToPlaylist(p.id, songs)
                         },
                     )
                 }

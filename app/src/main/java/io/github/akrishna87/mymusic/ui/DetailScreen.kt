@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -274,6 +275,10 @@ fun DetailScreen(vm: MusicViewModel, screen: Screen) {
                 Text(detail?.title.orEmpty(), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (!scrolled || detail == null) Spacer(Modifier.weight(1f))
+            val folderPath = (screen as? Screen.Folder)?.path
+            if (detail?.kind == DetailKind.FOLDER && !folderPath.isNullOrEmpty()) {
+                IconButton(onClick = { vm.hideFolder(folderPath); vm.back() }) { Icon(Icons.Rounded.VisibilityOff, "Hide this folder") }
+            }
             if (detail?.kind == DetailKind.ALBUM) {
                 detail.songs.firstOrNull()?.let { first ->
                     IconButton(onClick = { vm.requestCover(first) }) { Icon(Icons.Rounded.Image, "Change cover art") }
