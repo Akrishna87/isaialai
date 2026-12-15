@@ -1953,12 +1953,12 @@ dump hidden-list
 shot 92-hidden-settings
 grep -q 'text="Loud Song"' "$OUT/hidden-list.xml" || { scroll_step; dump hidden-list; }
 grep -q 'text="Loud Song"' "$OUT/hidden-list.xml" || fail "Settings doesn't list the hidden song"
-tap hidden-list "Show" exact
+tap_here "Show" # nudged up from under the mini player if need be
 sleep 2
-dump hidden-list2
-tap hidden-list2 "Show" exact
+tap_here "Show"
 sleep 2
 dump hidden-none
+grep -q "Nothing hidden" "$OUT/hidden-none.xml" || { scroll_step; dump hidden-none; }
 grep -q "Nothing hidden" "$OUT/hidden-none.xml" || fail "Show didn't bring the hidden song and folder back"
 adb shell input keyevent KEYCODE_BACK
 sleep 2
