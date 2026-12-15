@@ -55,7 +55,7 @@ size=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1)
 W=${size%x*}
 H=${size#*x}
 found=no
-for _ in $(seq 1 12); do
+for _ in $(seq 1 25); do # Settings is long; keep going to its bottom
   dump settings
   if b=$(python3 "$HERE/find_text.py" "$OUT/settings.xml" "Check for updates" bounds 2> /dev/null); then
     read -r _ _ _ y2 <<<"$b"
