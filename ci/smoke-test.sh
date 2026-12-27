@@ -2033,7 +2033,11 @@ sleep 2
 on_screen "Twin Album"
 dump merged-albums
 grep -q 'StarMusiQ\|(2004)' "$OUT/merged-albums.xml" && fail "the site name or year still shows in the album name"
-tap_here "Twin Album"
+chip "Songs" # open it from the song (the album card can sit under the mini player)
+sleep 2
+on_screen "Loud Song"
+dump merged-songs
+menu_item merged-songs "Loud Song" "Go to album"
 sleep 3
 dump merged-album
 shot 94-merged-album
