@@ -57,6 +57,7 @@ import io.github.akrishna87.mymusic.ArtistGroup
 import io.github.akrishna87.mymusic.LibraryGrouping
 import io.github.akrishna87.mymusic.SmartPlaylist
 import io.github.akrishna87.mymusic.SongEdits
+import io.github.akrishna87.mymusic.God
 import io.github.akrishna87.mymusic.MusicViewModel
 import io.github.akrishna87.mymusic.NameRequest
 import io.github.akrishna87.mymusic.Screen
@@ -229,6 +230,7 @@ fun SongMenu(
         if (playlistId != null) {
             MenuItem("Remove from this playlist", Icons.Rounded.RemoveCircleOutline) { onDismiss(); vm.playlists.remove(playlistId, song.id) }
         }
+        MenuItem("God songs…", Icons.Rounded.SelfImprovement) { onDismiss(); vm.godPickerFor = listOf(song) }
         MenuItem("Hide song", Icons.Rounded.VisibilityOff) { onDismiss(); vm.hideSongs(listOf(song)) }
         if (!deleteFirst && vm.canDelete(song)) {
             MenuItem("Delete from phone…", Icons.Rounded.DeleteOutline) { onDismiss(); vm.deleteRequest = listOf(song) }
@@ -395,6 +397,48 @@ fun PlaylistPickerDialog(vm: MusicViewModel, songs: List<Song>) {
         },
         confirmButton = {},
         dismissButton = { TextButton(onClick = { vm.playlistPickerFor = null }) { Text("Cancel") } },
+    )
+}
+
+/** Put songs under a god in God songs, take them out, or leave it to Isaialai. */
+@Composable
+fun GodPickerDialog(vm: MusicViewModel, songs: List<Song>) {
+    val now = songs.map { vm.godOf(it) }.distinct().singleOrNull()
+    AlertDialog(
+        onDismissRequest = { vm.godPickerFor = null },
+        containerColor = Palette.Elevated,
+        title = { Text(if (songs.size == 1) "God songs" else "Put ${songCount(songs.size)} in God songs") },
+        text = {
+            LazyColumn {
+                items(God.entries, key = { it.name }) { god ->
+                    ListItem(
+                        headlineContent = { Text(god.label) },
+                        trailingContent = { if (now == god) Icon(Icons.Rounded.Check, "Chosen", tint = Palette.Coral) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = Modifier.clickable { vm.chooseGod(songs, god) },
+                    )
+                }
+                item(key = "none") {
+                    ListItem(
+                        headlineContent = { Text("Not a god song") },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = Modifier.clickable { vm.chooseGod(songs, null) },
+                    )
+                }
+                if (songs.any { it.id in vm.godChoices }) {
+                    item(key = "auto") {
+                        ListItem(
+                            headlineContent = { Text("Let Isaialai decide") },
+                            supportingContent = { Text("Sort by the song's name, album and folder") },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            modifier = Modifier.clickable { vm.chooseGod(songs, null, auto = true) },
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = { vm.godPickerFor = null }) { Text("Cancel") } },
     )
 }
 

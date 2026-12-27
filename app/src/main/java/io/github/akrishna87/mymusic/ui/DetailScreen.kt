@@ -49,6 +49,8 @@ import io.github.akrishna87.mymusic.FolderLevel
 import io.github.akrishna87.mymusic.SmartPlaylist
 import io.github.akrishna87.mymusic.LibraryGrouping
 import io.github.akrishna87.mymusic.M3u
+import io.github.akrishna87.mymusic.God
+import io.github.akrishna87.mymusic.GodSongs
 import io.github.akrishna87.mymusic.MusicViewModel
 import io.github.akrishna87.mymusic.NameRequest
 import io.github.akrishna87.mymusic.PlaylistStore
@@ -57,7 +59,7 @@ import io.github.akrishna87.mymusic.Song
 
 private enum class DetailKind(val label: String) {
     ALBUM("Album"), ARTIST("Artist"), PLAYLIST("Playlist"), LIKED("Playlist"), FOLDER("Folder"),
-    COMPOSER("Music director"), SMART("Smart playlist"),
+    COMPOSER("Music director"), SMART("Smart playlist"), GOD("God songs"),
 }
 
 private data class DetailData(
@@ -117,6 +119,14 @@ private fun detailFor(vm: MusicViewModel, screen: Screen): DetailData? {
             val counts = vm.countsVersion
             remember(screen, songs, counts) {
                 DetailData(DetailKind.SMART, screen.kind.label, vm.smartSongs(screen.kind, songs), smart = screen.kind)
+            }
+        }
+        is Screen.Gods -> remember(screen, songs, vm.godChoices) {
+            val groups = GodSongs.group(songs, vm.godChoices)
+            val god = God.entries.firstOrNull { it.name == screen.god }
+            val list = if (god == null) groups.values.flatten() else groups[god].orEmpty()
+            list.takeIf { it.isNotEmpty() }?.let {
+                DetailData(DetailKind.GOD, god?.label ?: "All god songs", it.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { s -> s.title }))
             }
         }
         Screen.Duplicates, Screen.Settings, is Screen.Cut, Screen.Recap -> null

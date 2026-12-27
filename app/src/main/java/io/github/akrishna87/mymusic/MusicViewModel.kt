@@ -49,6 +49,8 @@ sealed interface Screen {
     data class Cut(val songId: String, val ringtone: Boolean) : Screen
     /** Your listening: how much, and what most, this month, this year or ever. */
     data object Recap : Screen
+    /** God songs: all of them ([god] empty), or one god's (a [God] name). */
+    data class Gods(val god: String) : Screen
 }
 
 /** Playlists that fill themselves from what you play. */
@@ -62,7 +64,7 @@ enum class SmartPlaylist(val label: String, val blurb: String) {
 enum class Section { HOME, SEARCH, LIBRARY }
 
 enum class LibraryChip(val label: String) {
-    SONGS("Songs"), ALBUMS("Albums"), ARTISTS("Artists"), COMPOSERS("Composers"), FOLDERS("Folders"), PLAYLISTS("Playlists")
+    SONGS("Songs"), ALBUMS("Albums"), ARTISTS("Artists"), COMPOSERS("Composers"), FOLDERS("Folders"), PLAYLISTS("Playlists"), GOD("God songs")
 }
 
 /** Choosing a cover for [song], or for every song in its album ([albumSongs], if it has one). */
@@ -130,7 +132,7 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun loadLikedAlbums(): List<String> = try {
         val arr = org.json.JSONArray(prefs.getString("likedAlbums", "[]"))
-        List(arr.length()) { arr.getString(it) }.distinct()
+        List(arr.length()) { AlbumNames.upgradeKey(arr.getString(it)) }.distinct()
     } catch (e: Exception) {
         emptyList()
     }
@@ -711,6 +713,44 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
         publish(rawSongs)
         refreshQueued(setOf(song.id))
         messageChannel.trySend(if (edit == null) "Back to the details in the file" else "Saved")
+    }
+
+    /** Puts [list] in one album called [album] (or takes them out of any album, if blank), keeping their other details. */
+    fun setAlbum(list: List<Song>, album: String) {
+        if (list.isEmpty()) return
+        for (song in list) {
+            edits.set(song.id, SongEdits.Edit(song.title, song.artist, album.trim(), song.composer, song.year))
+        }
+        publish(rawSongs)
+        refreshQueued(list.map { it.id }.toSet())
+        clearSelection()
+        messageChannel.trySend(if (album.isBlank()) "Taken out of their album" else "Moved ${songCount(list.size)} to “${album.trim()}”")
+    }
+
+    // ----- God songs -----
+
+    /** Songs you've put under a god yourself (or marked as not a god song); this phone only. */
+    var godChoices by mutableStateOf(GodSongs.loadChoices(app)); private set
+
+    /** The god-song picker, if it's open. */
+    var godPickerFor by mutableStateOf<List<Song>?>(null)
+
+    fun godOf(song: Song): God? = GodSongs.godOf(song, godChoices)
+
+    /** Puts [list] under [god]; null means "not a god song", and [auto] goes back to deciding by name. */
+    fun chooseGod(list: List<Song>, god: God?, auto: Boolean = false) {
+        val ids = list.map { it.id }
+        godChoices = if (auto) godChoices - ids.toSet() else godChoices + ids.associateWith { god?.name ?: GodSongs.NOT_GOD }
+        GodSongs.saveChoices(getApplication(), godChoices)
+        godPickerFor = null
+        clearSelection()
+        messageChannel.trySend(
+            when {
+                auto -> "Isaialai will sort ${if (list.size == 1) "it" else "them"} by name"
+                god == null -> "Not in God songs"
+                else -> "Added to ${god.label}"
+            },
+        )
     }
 
     /** Updates queued copies of these songs (new details or cover) without interrupting playback. */

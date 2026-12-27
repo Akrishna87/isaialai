@@ -40,6 +40,9 @@
 ☑️ Long-press to select many songs: play, queue, add to a playlist, like, hide or delete them together.
 🙈 Hide folders or songs (voice notes, recordings) from your library without deleting them.
 🔤 A–Z strip to jump through long song and artist lists.
+🙏 God songs: a Library tab that gathers devotional songs and sorts them by god (Shiva, Murugan, Vinayagar, Amman, Perumal, Ayyappan and more).
+💿 One album, however a download site wrote its name: "Shivam", "Shivam (2004)" and "Shivam [Site.com]" are one album. Select songs → Set album name to join any others.
+↩️ Back returns to the same place in a list.
 🗑️ Delete any song from its ⋮ menu (Android asks first), and find your cut songs under Library ⋮ → Your cuts.
 💾 Automatic backup of playlists, likes, play counts and settings to a folder in Download, with no internet.
 📲 Move to a new phone by copying that folder with any file manager, then tap Restore.

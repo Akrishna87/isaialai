@@ -2001,6 +2001,86 @@ else
 fi
 echo "PASS: Back returns to the same place in the album list"
 
+echo "--- One album, however the download site wrote its name (bug report: Shivam shown as several albums)"
+set_album() { # set_album <song> <album, typed with %s for spaces>: select the song, then ⋮ → Set album name…
+  go_library
+  chip "Songs"
+  sleep 2
+  on_screen "$1"
+  dump sa-list
+  long_press sa-list "$1"
+  sleep 2
+  dump sa-selected
+  grep -q "1 selected" "$OUT/sa-selected.xml" || fail "long-pressing $1 didn't select it"
+  tap sa-selected "More for selected"
+  sleep 1
+  dump sa-more
+  tap sa-more "Set album name…"
+  sleep 2
+  adb shell input keyevent KEYCODE_MOVE_END
+  for _ in $(seq 1 30); do adb shell input keyevent KEYCODE_DEL; done
+  adb shell "input text '$2'"
+  sleep 1
+  if adb shell dumpsys input_method | grep -q "mInputShown=true"; then adb shell input keyevent KEYCODE_BACK; sleep 1; fi
+  dump sa-typed
+  tap sa-typed "Save"
+  sleep 3
+}
+set_album "Loud Song" 'Twin%sAlbum%s(2004)%s-%swww.StarMusiQ.top'
+chip "Albums"
+sleep 2
+on_screen "Twin Album"
+dump merged-albums
+grep -q 'StarMusiQ\|(2004)' "$OUT/merged-albums.xml" && fail "the site name or year still shows in the album name"
+tap_here "Twin Album"
+sleep 3
+dump merged-album
+shot 94-merged-album
+grep -q 'text="Loud Song"' "$OUT/merged-album.xml" || fail "'Twin Album (2004) - www.StarMusiQ.top' wasn't put with Twin Album"
+grep -q 'text="Twin Song"' "$OUT/merged-album.xml" || fail "the Twin Album page lost Twin Song"
+echo "PASS: 'Twin Album (2004) - www.StarMusiQ.top' and 'Twin Album' are one album"
+set_album "Loud Song" 'Loud%sAlbum'
+
+echo "--- God songs"
+go_library
+chip "Songs"
+sleep 2
+on_screen "Loud Song"
+dump god-songs-list
+menu_item god-songs-list "Loud Song" "God songs…"
+sleep 2
+dump god-picker
+shot 95-god-picker
+tap god-picker "Murugan"
+sleep 2
+chip "God songs"
+sleep 2
+dump god-chip
+shot 96-god-songs
+grep -q 'text="All god songs"' "$OUT/god-chip.xml" || fail "the God songs tab doesn't show 'All god songs'"
+tap god-chip "Murugan" exact
+sleep 3
+dump god-murugan
+grep -q 'text="Loud Song"' "$OUT/god-murugan.xml" || fail "the song put under Murugan isn't on the Murugan page"
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+chip "Songs"
+sleep 2
+on_screen "Loud Song"
+dump god-songs-list2
+menu_item god-songs-list2 "Loud Song" "God songs…"
+sleep 2
+dump god-picker2
+tap god-picker2 "Let Isaialai decide"
+sleep 2
+chip "God songs"
+sleep 2
+dump god-none
+grep -q "None found yet" "$OUT/god-none.xml" || fail "after 'Let Isaialai decide', a test song is still in God songs"
+echo "PASS: God songs: put a song under a god, then hand it back to Isaialai"
+chip "Songs"
+sleep 1
+
 echo "--- Android Auto"
 # Android prints the service either as "pkg/.PlaybackService" or "name=pkg.PlaybackService".
 adb shell cmd package query-services -a androidx.media3.session.MediaLibraryService > "$OUT/library-services.txt"

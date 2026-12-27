@@ -54,6 +54,14 @@ A one-line-per-feature list, ready to share, is in [FEATURES.md](FEATURES.md).
   library, search, shuffle, mixes, autoplay and Android Auto. Nothing is
   deleted. Settings → **Hidden songs and folders** shows them again. Hidden
   folders are in the backup.
+- **God songs**: a Library tab that finds devotional songs by their names,
+  albums and folders and sorts them by god: Shiva, Murugan, Vinayagar, Amman,
+  Perumal, Ayyappan, Hanuman, Sai Baba, Jesus, Allah, and Other. A song's ⋮ →
+  **God songs…** moves it to another god or takes it out; select many to sort
+  them at once.
+- **One album per album**: names that download sites decorate differently
+  ("Shivam", "Shivam (2004)", "Shivam [StarMusiQ.Top]", "Shivam - site.com")
+  show as one album. To join any others, select the songs → ⋮ → **Set album name…**.
 - **Your Library** has filter chips for Songs, Albums, Artists, Composers,
   Folders and Playlists. The ⋮ menu has **Your cuts** (songs you cut) and
   **Find duplicate songs**. A song's ⋮ menu has **Delete from phone…**
