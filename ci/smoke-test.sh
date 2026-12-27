@@ -1968,6 +1968,38 @@ on_screen "Loud Song"
 on_screen "Tune 01"
 echo "PASS: Settings → Hidden songs and folders shows them again"
 
+echo "--- Back to the same place in a long list (bug report: 'album list goes back to the top')"
+texts() { python3 - "$OUT/$1.xml" <<'PY'
+import sys, xml.etree.ElementTree as ET
+import re
+print("\n".join(sorted({t for n in ET.parse(sys.argv[1]).iter("node") if (t := n.get("text")) and not re.fullmatch(r"[0-9:]+", t)})))
+PY
+}
+go_library
+chip "Albums"
+sleep 2
+dump keep-top
+scroll_step
+scroll_step
+scroll_step
+dump keep-scrolled
+if [ "$(texts keep-top)" = "$(texts keep-scrolled)" ]; then
+  echo "(the albums fit on one screen here, so there's nothing to scroll back to)"
+else
+  size=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); w=${size%x*}; h=${size#*x}
+  adb shell input tap $((w / 4)) $((h * 45 / 100)) # an album card in the middle of the grid
+  sleep 3
+  dump keep-album
+  [ "$(texts keep-album)" = "$(texts keep-scrolled)" ] && fail "tapping an album card didn't open the album"
+  adb shell input keyevent KEYCODE_BACK
+  sleep 3
+  dump keep-back
+  shot 93-albums-after-back
+  [ "$(texts keep-back)" = "$(texts keep-top)" ] && fail "after Back the album list jumped back to the top"
+  [ "$(texts keep-back)" = "$(texts keep-scrolled)" ] || fail "after Back the album list isn't where it was left"
+fi
+echo "PASS: Back returns to the same place in the album list"
+
 echo "--- Android Auto"
 # Android prints the service either as "pkg/.PlaybackService" or "name=pkg.PlaybackService".
 adb shell cmd package query-services -a androidx.media3.session.MediaLibraryService > "$OUT/library-services.txt"
