@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -182,11 +183,22 @@ private fun Shell(vm: MusicViewModel) {
     Box(Modifier.fillMaxSize().background(Palette.Background)) {
         CompositionLocalProvider(LocalBottomSpace provides bottomSpace) {
             val top = vm.screens.lastOrNull()
+            // Each screen keeps its own remembered state (scroll position, filters) while another screen
+            // sits on top of it, so going Back returns to the same place in the list.
+            val saved = rememberSaveableStateHolder()
+            // A screen closed with Back starts afresh next time; only screens still underneath keep their place.
+            val openKeys = vm.screens.mapIndexed { i, s -> "screen:${i + 1}:$s" }
+            var lastKeys by remember { mutableStateOf(emptyList<String>()) }
+            LaunchedEffect(openKeys) {
+                (lastKeys - openKeys.toSet()).forEach(saved::removeState)
+                lastKeys = openKeys
+            }
             AnimatedContent(
-                targetState = top to vm.section,
+                targetState = Triple(top, vm.section, vm.screens.size),
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
                 label = "screen",
-            ) { (screen, section) ->
+            ) { (screen, section, depth) ->
+                saved.SaveableStateProvider(if (screen == null) "tab:${section.name}" else "screen:$depth:$screen") {
                 when {
                     vm.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                     screen == Screen.Duplicates -> DuplicatesScreen(vm)
@@ -198,6 +210,7 @@ private fun Shell(vm: MusicViewModel) {
                     section == Section.HOME -> HomeScreen(vm)
                     section == Section.SEARCH -> SearchScreen(vm)
                     else -> LibraryScreen(vm)
+                }
                 }
             }
         }
@@ -231,6 +244,7 @@ private fun Shell(vm: MusicViewModel) {
     }
 
     vm.playlistPickerFor?.let { PlaylistPickerDialog(vm, it) }
+    vm.godPickerFor?.let { GodPickerDialog(vm, it) }
     vm.nameRequest?.let { req -> NameDialog(req) { vm.nameRequest = null } }
     SongDeleter(vm)
     vm.editing?.let { song -> EditSongDialog(vm, song) { vm.editing = null } }

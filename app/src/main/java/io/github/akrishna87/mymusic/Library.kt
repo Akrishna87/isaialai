@@ -98,12 +98,56 @@ object AlbumNames {
         val album = tag.trim().takeUnless { it.isEmpty() || it == "<unknown>" }
         val fallback = album != null && album.equals(folderName.trim(), ignoreCase = true) &&
             album.lowercase() in GENERIC_FOLDERS
-        return if (album != null && !fallback) album else movieFromTitle(title).orEmpty()
+        return clean(if (album != null && !fallback) album else movieFromTitle(title).orEmpty())
     }
+
+    // Download sites stamp their name, the year, the language or "Original Motion Picture Soundtrack"
+    // on the album tag, and not the same way every time: "Shivam", "Shivam (2004)", "Shivam [StarMusiQ.Top]".
+    private val SITE = Regex(
+        """(?i)(?:https?://)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|in|info|top|co|cc|me|fm|io|xyz|site|online|club|live|pro|biz|ws|tv|mobi|link|today|world|vip|ink|fun|pw|ru|to|cx|la|lk|asia|cam|one|guru)\b""",
+    )
+    private val BRACKETED = Regex("""[\(\[\{]([^)\]}]*)[)\]}]""")
+    private val ZERO_WIDTH = Regex("[\u200B-\u200D\uFEFF\u00AD]")
+    private val NOISE_WORDS = setOf(
+        "original", "motion", "picture", "pictures", "soundtrack", "soundtracks", "ost", "the", "from", "movie", "film",
+        "album", "songs", "song", "audio", "mp3", "full", "hq", "hd", "vbr", "cbr", "kbps", "128", "192", "256", "320",
+        "128kbps", "192kbps", "256kbps", "320kbps", "tamil", "telugu", "hindi", "malayalam", "kannada", "english",
+        "starmusiq", "masstamilan", "isaimini", "tamilwire", "kuttyweb", "tamilmp3", "naa", "naasongs", "pagalworld",
+        "mrjatt", "tamilanda", "tamilbeat", "tamiltunes", "friendstamilmp3", "sensongs", "isaiaruvi", "downloadming",
+        "songspk", "mp3tamil", "tamilsongs", "mymp3song", "djmaza", "wapking", "devotional", "devotionals", "jukebox", "lyrical", "single",
+    )
+    private val YEAR = Regex("""(?:19|20)\d\d""")
+
+    /** True for a part of an album tag that's only a year, a site's name or words like "Original Soundtrack". */
+    private fun isNoise(part: String): Boolean {
+        val rest = SITE.replace(part, " ")
+        val words = rest.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+        return words.all { it in NOISE_WORDS || YEAR.matches(it) }
+    }
+
+    /** The album name without what download sites add to it; unchanged if nothing would be left. */
+    fun clean(album: String): String {
+        var s = ZERO_WIDTH.replace(java.text.Normalizer.normalize(album, java.text.Normalizer.Form.NFKC), "")
+        s = BRACKETED.replace(s) { m -> if (isNoise(m.groupValues[1])) " " else m.value }
+        // Trailing " - Site.com", " | 2004", " - Tamil" parts.
+        val parts = s.split(Regex("""\s+[-–—|:]+\s+|\s*\|\s*"""))
+        s = parts.filterIndexed { i, part -> i == 0 || !isNoise(part) }.joinToString(" - ")
+        s = SITE.replace(s, " ")
+        s = s.replace(Regex("\\s+"), " ").trim().trim('-', '–', '—', '|', ':', ',', '.', '_', ' ')
+        return if (s.isEmpty() || isNoise(s)) album.trim() else s
+    }
+
+    /** What two spellings of one album have in common: no case, punctuation or download-site extras. */
+    fun normalKey(album: String): String =
+        clean(album).lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
 
     /** Songs with the same album name are one album, wherever they're saved. Songs with none stand alone. */
     fun keyFor(album: String, songId: String): String =
-        if (album.isBlank()) "$NONE$songId" else KEY_PREFIX + album.trim().lowercase()
+        if (album.isBlank()) "$NONE$songId" else KEY_PREFIX + normalKey(album).ifEmpty { album.trim().lowercase() }
+
+    /** An album key saved by an older version, in today's form (so liked albums stay liked). */
+    fun upgradeKey(key: String): String =
+        if (key.startsWith(KEY_PREFIX)) keyFor(key.removePrefix(KEY_PREFIX), "") else key
 
     const val KEY_PREFIX = "album:"
 
@@ -263,7 +307,9 @@ object LibraryGrouping {
             val artists = list.map { it.artist }.distinct()
             AlbumGroup(
                 key = key,
-                name = list.first().album.ifEmpty { Song.UNKNOWN_ALBUM },
+                // Spellings can still differ a little ("Shivam" and "SHIVAM"): show the most common one.
+                name = list.groupingBy { it.album }.eachCount().entries
+                    .maxWithOrNull(compareBy<Map.Entry<String, Int>> { it.value }.thenByDescending { it.key.length })?.key.orEmpty().ifEmpty { Song.UNKNOWN_ALBUM },
                 artist = if (artists.size == 1) artists[0] else "Various artists",
                 songs = list.sortedWith(albumOrder),
             )

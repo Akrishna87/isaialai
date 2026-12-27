@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.akrishna87.mymusic.MusicViewModel
+import io.github.akrishna87.mymusic.NameRequest
 import kotlinx.coroutines.launch
 
 /**
@@ -66,6 +67,12 @@ fun SelectionBar(vm: MusicViewModel, modifier: Modifier = Modifier) {
                     vm.say(if (n == 0) "Already in Liked songs" else "Added ${songCount(n)} to Liked songs")
                     vm.clearSelection()
                 }
+                MenuItem("Set album name…", Icons.Rounded.Album) {
+                    more = false
+                    val common = songs.groupingBy { it.album }.eachCount().maxByOrNull { it.value }?.key.orEmpty()
+                    vm.nameRequest = NameRequest("Album for ${songCount(songs.size)}", common) { vm.setAlbum(songs, it) }
+                }
+                MenuItem("God songs…", Icons.Rounded.SelfImprovement) { more = false; vm.godPickerFor = songs }
                 MenuItem("Hide", Icons.Rounded.VisibilityOff) { more = false; vm.hideSongs(songs); vm.clearSelection() }
                 val deletable = songs.filter(vm::canDelete)
                 if (deletable.isNotEmpty()) {

@@ -71,6 +71,20 @@ scroll_step() { # drag the list up by a third of the screen and let go without a
   adb shell "input motionevent DOWN $x $((h * 65 / 100)); input motionevent MOVE $x $((h * 55 / 100)); input motionevent MOVE $x $((h * 45 / 100)); input motionevent MOVE $x $((h * 35 / 100)); sleep 0.4; input motionevent UP $x $((h * 35 / 100))"
   sleep 1
 }
+on_screen() { # on_screen <text>: scroll down until <text> is on screen; if it isn't found, start again from the top
+  local pass i size w h
+  for pass in 1 2; do
+    for i in $(seq 1 18); do # Settings is long: allow enough steps to reach its bottom
+      dump on-screen
+      python3 "$HERE/find_text.py" "$OUT/on-screen.xml" "$1" exact > /dev/null 2>&1 && return 0
+      scroll_step
+    done
+    size=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); w=${size%x*}; h=${size#*x}
+    for _ in 1 2 3 4 5; do adb shell input swipe $((w / 2)) $((h * 30 / 100)) $((w / 2)) $((h * 80 / 100)) 150; done
+    sleep 1
+  done
+  fail "couldn't find '$1'"
+}
 tap_here() { # tap_here <text>: tap the smallest element called <text> on screen, nudging it up from under the mini player
   local xy ty i
   for i in 1 2 3; do
@@ -746,9 +760,10 @@ for _ in 1 2 3; do
   grep -q 'text="Twin Song"\|content-desc="More options for Twin Song"' "$OUT/never-played.xml" && break
   sleep 2
 done
-grep -q 'text="Twin Song"\|content-desc="More options for Twin Song"' "$OUT/never-played.xml" \
-  || fail "Never played doesn't list a song that was never played"
 grep -q 'text="Smoke Song 1"' "$OUT/never-played.xml" && fail "Never played lists a song that was played"
+# Twin Song can sit below the fold on a small screen: scroll for it if it isn't in view.
+grep -q 'text="Twin Song"\|content-desc="More options for Twin Song"' "$OUT/never-played.xml" \
+  || on_screen "Twin Song"
 echo "PASS: smart playlists fill themselves"
 adb shell input keyevent KEYCODE_BACK
 sleep 1
@@ -1152,20 +1167,6 @@ adb shell input keyevent KEYCODE_MEDIA_PLAY
 sleep 2
 
 echo "--- Reorder songs in a playlist"
-on_screen() { # on_screen <text>: scroll down until <text> is on screen; if it isn't found, start again from the top
-  local pass i size w h
-  for pass in 1 2; do
-    for i in $(seq 1 18); do # Settings is long: allow enough steps to reach its bottom
-      dump on-screen
-      python3 "$HERE/find_text.py" "$OUT/on-screen.xml" "$1" exact > /dev/null 2>&1 && return 0
-      scroll_step
-    done
-    size=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); w=${size%x*}; h=${size#*x}
-    for _ in 1 2 3 4 5; do adb shell input swipe $((w / 2)) $((h * 30 / 100)) $((w / 2)) $((h * 80 / 100)) 150; done
-    sleep 1
-  done
-  fail "couldn't find '$1'"
-}
 playlist_order() { python3 - "$OUT/$1.xml" <<'PY'
 import sys, xml.etree.ElementTree as ET
 seen = []
@@ -1967,6 +1968,123 @@ sleep 2
 on_screen "Loud Song"
 on_screen "Tune 01"
 echo "PASS: Settings → Hidden songs and folders shows them again"
+
+echo "--- Back to the same place in a long list (bug report: 'album list goes back to the top')"
+texts() { python3 - "$OUT/$1.xml" <<'PY'
+import sys, xml.etree.ElementTree as ET
+import re
+print("\n".join(sorted({t for n in ET.parse(sys.argv[1]).iter("node") if (t := n.get("text")) and not re.fullmatch(r"[0-9:]+", t)})))
+PY
+}
+go_library
+chip "Albums"
+sleep 2
+dump keep-top
+scroll_step
+scroll_step
+scroll_step
+dump keep-scrolled
+if [ "$(texts keep-top)" = "$(texts keep-scrolled)" ]; then
+  echo "(the albums fit on one screen here, so there's nothing to scroll back to)"
+else
+  size=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); w=${size%x*}; h=${size#*x}
+  adb shell input tap $((w / 4)) $((h * 45 / 100)) # an album card in the middle of the grid
+  sleep 3
+  dump keep-album
+  [ "$(texts keep-album)" = "$(texts keep-scrolled)" ] && fail "tapping an album card didn't open the album"
+  adb shell input keyevent KEYCODE_BACK
+  sleep 3
+  dump keep-back
+  shot 93-albums-after-back
+  [ "$(texts keep-back)" = "$(texts keep-top)" ] && fail "after Back the album list jumped back to the top"
+  [ "$(texts keep-back)" = "$(texts keep-scrolled)" ] || fail "after Back the album list isn't where it was left"
+fi
+echo "PASS: Back returns to the same place in the album list"
+
+echo "--- One album, however the download site wrote its name (bug report: Shivam shown as several albums)"
+set_album() { # set_album <song> <album, typed with %s for spaces>: select the song, then ⋮ → Set album name…
+  go_library
+  chip "Songs"
+  sleep 2
+  on_screen "$1"
+  dump sa-list
+  long_press sa-list "$1"
+  sleep 2
+  dump sa-selected
+  grep -q "1 selected" "$OUT/sa-selected.xml" || fail "long-pressing $1 didn't select it"
+  tap sa-selected "More for selected"
+  sleep 1
+  dump sa-more
+  tap sa-more "Set album name…"
+  sleep 2
+  adb shell input keyevent KEYCODE_MOVE_END
+  for _ in $(seq 1 30); do adb shell input keyevent KEYCODE_DEL; done
+  adb shell "input text '$2'"
+  sleep 1
+  if adb shell dumpsys input_method | grep -q "mInputShown=true"; then adb shell input keyevent KEYCODE_BACK; sleep 1; fi
+  dump sa-typed
+  echo "album dialog: $(grep -o 'text="[^"]*"' "$OUT/sa-typed.xml" | head -12 | tr '\n' ' ')"
+  tap sa-typed "Save"
+  sleep 3
+}
+set_album "Loud Song" 'Twin%sAlbum%s(2004)%s-%swww.StarMusiQ.top'
+chip "Albums"
+sleep 2
+on_screen "Twin Album"
+dump merged-albums
+grep -q 'StarMusiQ\|(2004)' "$OUT/merged-albums.xml" && fail "the site name or year still shows in the album name"
+chip "Songs" # open it from the song (the album card can sit under the mini player)
+sleep 2
+on_screen "Loud Song"
+dump merged-songs
+menu_item merged-songs "Loud Song" "Go to album"
+sleep 3
+dump merged-album
+shot 94-merged-album
+grep -q 'text="Loud Song"' "$OUT/merged-album.xml" || fail "'Twin Album (2004) - www.StarMusiQ.top' wasn't put with Twin Album"
+grep -q 'text="Twin Song"' "$OUT/merged-album.xml" || fail "the Twin Album page lost Twin Song"
+echo "PASS: 'Twin Album (2004) - www.StarMusiQ.top' and 'Twin Album' are one album"
+set_album "Loud Song" 'Loud%sAlbum'
+
+echo "--- God songs"
+go_library
+chip "Songs"
+sleep 2
+on_screen "Loud Song"
+dump god-songs-list
+menu_item god-songs-list "Loud Song" "God songs…"
+sleep 2
+dump god-picker
+shot 95-god-picker
+tap god-picker "Murugan"
+sleep 2
+chip "God songs"
+sleep 2
+dump god-chip
+shot 96-god-songs
+grep -q 'text="All god songs"' "$OUT/god-chip.xml" || fail "the God songs tab doesn't show 'All god songs'"
+tap god-chip "Murugan" exact
+sleep 3
+dump god-murugan
+grep -q 'text="Loud Song"' "$OUT/god-murugan.xml" || fail "the song put under Murugan isn't on the Murugan page"
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+chip "Songs"
+sleep 2
+on_screen "Loud Song"
+dump god-songs-list2
+menu_item god-songs-list2 "Loud Song" "God songs…"
+sleep 2
+dump god-picker2
+tap god-picker2 "Let Isaialai decide"
+sleep 2
+chip "God songs"
+sleep 2
+dump god-none
+grep -q "None found yet" "$OUT/god-none.xml" || fail "after 'Let Isaialai decide', a test song is still in God songs"
+echo "PASS: God songs: put a song under a god, then hand it back to Isaialai"
+chip "Songs"
+sleep 1
 
 echo "--- Android Auto"
 # Android prints the service either as "pkg/.PlaybackService" or "name=pkg.PlaybackService".

@@ -39,6 +39,8 @@ import io.github.akrishna87.mymusic.FolderEntry
 import io.github.akrishna87.mymusic.FolderLevel
 import io.github.akrishna87.mymusic.LibraryChip
 import io.github.akrishna87.mymusic.LibraryGrouping
+import io.github.akrishna87.mymusic.God
+import io.github.akrishna87.mymusic.GodSongs
 import io.github.akrishna87.mymusic.MusicViewModel
 import io.github.akrishna87.mymusic.NameRequest
 import io.github.akrishna87.mymusic.PlaylistStore
@@ -122,6 +124,7 @@ fun LibraryScreen(vm: MusicViewModel) {
                 LibraryChip.COMPOSERS -> ComposersList(vm)
                 LibraryChip.FOLDERS -> FoldersRoot(vm)
                 LibraryChip.PLAYLISTS -> PlaylistsList(vm)
+                LibraryChip.GOD -> GodSongsList(vm)
             }
         }
     }
@@ -325,6 +328,35 @@ private fun PlaylistsList(vm: MusicViewModel) {
             LibraryRow(p.name, "Playlist · ${songCount(p.songIds.size)}", onClick = { vm.open(Screen.PlaylistDetail(p.id)) }) {
                 ArtImage(first, Modifier.size(60.dp), sizePx = 200)
             }
+        }
+    }
+}
+
+@Composable
+private fun GodSongsList(vm: MusicViewModel) {
+    val groups = remember(vm.songs, vm.godChoices) { GodSongs.group(vm.songs, vm.godChoices) }
+    val total = groups.values.sumOf { it.size }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBottomSpace.current)) {
+        item(key = "all") {
+            LibraryRow("All god songs", if (total == 0) "None found yet" else songCount(total), onClick = {
+                if (total > 0) vm.open(Screen.Gods("")) else vm.say("No god songs found. Use a song's ⋮ menu → God songs to add one")
+            }) {
+                IconTile(Icons.Rounded.SelfImprovement, null, Modifier.size(60.dp))
+            }
+        }
+        items(groups.entries.toList(), key = { "god:" + it.key.name }) { (god, list) ->
+            LibraryRow(god.label, songCount(list.size), onClick = { vm.open(Screen.Gods(god.name)) }) {
+                ArtImage(list.first(), Modifier.size(60.dp), sizePx = 200)
+            }
+        }
+        item(key = "how") {
+            Text(
+                "Isaialai finds god songs by their names, albums and folders. If one is missing or in the wrong place, " +
+                    "use its ⋮ menu → God songs. To sort many at once, long-press to select them.",
+                color = Palette.SubText,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            )
         }
     }
 }
