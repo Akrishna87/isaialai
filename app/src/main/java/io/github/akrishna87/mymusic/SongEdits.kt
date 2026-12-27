@@ -53,7 +53,8 @@ class SongEdits(context: Context) {
     /** The song as you've corrected it, or unchanged. */
     fun apply(song: Song): Song {
         val e = edits[song.id] ?: return song
-        val album = e.album.trim()
+        // Typed names get the same tidying as tags: "Shivam (2004) - site.com" is "Shivam".
+        val album = AlbumNames.clean(e.album.trim())
         return song.copy(
             title = e.title.trim().ifEmpty { song.title },
             artist = e.artist.trim().ifEmpty { Song.UNKNOWN_ARTIST },

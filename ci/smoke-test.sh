@@ -2023,6 +2023,7 @@ set_album() { # set_album <song> <album, typed with %s for spaces>: select the s
   sleep 1
   if adb shell dumpsys input_method | grep -q "mInputShown=true"; then adb shell input keyevent KEYCODE_BACK; sleep 1; fi
   dump sa-typed
+  echo "album dialog: $(grep -o 'text="[^"]*"' "$OUT/sa-typed.xml" | head -12 | tr '\n' ' ')"
   tap sa-typed "Save"
   sleep 3
 }

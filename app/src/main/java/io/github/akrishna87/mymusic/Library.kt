@@ -308,7 +308,8 @@ object LibraryGrouping {
             AlbumGroup(
                 key = key,
                 // Spellings can still differ a little ("Shivam" and "SHIVAM"): show the most common one.
-                name = list.groupingBy { it.album }.eachCount().maxByOrNull { it.value }?.key.orEmpty().ifEmpty { Song.UNKNOWN_ALBUM },
+                name = list.groupingBy { it.album }.eachCount().entries
+                    .maxWithOrNull(compareBy<Map.Entry<String, Int>> { it.value }.thenByDescending { it.key.length })?.key.orEmpty().ifEmpty { Song.UNKNOWN_ALBUM },
                 artist = if (artists.size == 1) artists[0] else "Various artists",
                 songs = list.sortedWith(albumOrder),
             )
