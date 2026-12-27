@@ -410,21 +410,6 @@ fun GodPickerDialog(vm: MusicViewModel, songs: List<Song>) {
         title = { Text(if (songs.size == 1) "God songs" else "Put ${songCount(songs.size)} in God songs") },
         text = {
             LazyColumn {
-                items(God.entries, key = { it.name }) { god ->
-                    ListItem(
-                        headlineContent = { Text(god.label) },
-                        trailingContent = { if (now == god) Icon(Icons.Rounded.Check, "Chosen", tint = Palette.Coral) },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.clickable { vm.chooseGod(songs, god) },
-                    )
-                }
-                item(key = "none") {
-                    ListItem(
-                        headlineContent = { Text("Not a god song") },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.clickable { vm.chooseGod(songs, null) },
-                    )
-                }
                 if (songs.any { it.id in vm.godChoices }) {
                     item(key = "auto") {
                         ListItem(
@@ -434,6 +419,21 @@ fun GodPickerDialog(vm: MusicViewModel, songs: List<Song>) {
                             modifier = Modifier.clickable { vm.chooseGod(songs, null, auto = true) },
                         )
                     }
+                }
+                item(key = "none") {
+                    ListItem(
+                        headlineContent = { Text("Not a god song") },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = Modifier.clickable { vm.chooseGod(songs, null) },
+                    )
+                }
+                items(God.entries, key = { it.name }) { god ->
+                    ListItem(
+                        headlineContent = { Text(god.label) },
+                        trailingContent = { if (now == god) Icon(Icons.Rounded.Check, "Chosen", tint = Palette.Coral) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = Modifier.clickable { vm.chooseGod(songs, god) },
+                    )
                 }
             }
         },
