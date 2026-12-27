@@ -186,6 +186,13 @@ private fun Shell(vm: MusicViewModel) {
             // Each screen keeps its own remembered state (scroll position, filters) while another screen
             // sits on top of it, so going Back returns to the same place in the list.
             val saved = rememberSaveableStateHolder()
+            // A screen closed with Back starts afresh next time; only screens still underneath keep their place.
+            val openKeys = vm.screens.mapIndexed { i, s -> "screen:${i + 1}:$s" }
+            var lastKeys by remember { mutableStateOf(emptyList<String>()) }
+            LaunchedEffect(openKeys) {
+                (lastKeys - openKeys.toSet()).forEach(saved::removeState)
+                lastKeys = openKeys
+            }
             AnimatedContent(
                 targetState = Triple(top, vm.section, vm.screens.size),
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
