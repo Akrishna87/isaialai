@@ -59,6 +59,9 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // Song mentions Android's Uri, which does nothing in tests that run off the phone.
+    testOptions.unitTests.isReturnDefaultValues = true
 }
 
 dependencies {
@@ -79,9 +82,13 @@ dependencies {
     implementation("androidx.media3:media3-session:1.5.1")
     // Casting to a TV (Google Cast); brings Google Play services' cast framework and androidx.mediarouter.
     implementation("androidx.media3:media3-cast:1.5.1")
+    // media3-cast alone brings 18.0.0, which has CVE-2022-2390 (fixed in 18.0.2).
+    implementation("com.google.android.gms:play-services-basement:18.0.2")
     // Cutting songs (trim and save as a new file) and making ringtones.
     implementation("androidx.media3:media3-transformer:1.5.1")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.9.0")
+
+    testImplementation("junit:junit:4.13.2")
 }

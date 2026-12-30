@@ -49,8 +49,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import io.github.akrishna87.mymusic.CutKind
 import io.github.akrishna87.mymusic.MusicViewModel
 import io.github.akrishna87.mymusic.Screen
-import io.github.akrishna87.mymusic.Song
 import io.github.akrishna87.mymusic.SongCutter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -212,6 +212,11 @@ fun CutScreen(vm: MusicViewModel, songId: String, ringtone: Boolean) {
             } catch (e: SecurityException) {
                 progress = null
                 vm.say("Android didn't allow saving there")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                progress = null
+                vm.say("Couldn't save to your phone") // e.g. it's full
             }
         }
     }

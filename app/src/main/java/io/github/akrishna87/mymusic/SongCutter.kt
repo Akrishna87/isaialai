@@ -94,8 +94,8 @@ object SongCutter {
             }
             try {
                 done.await()
-            } catch (e: CancellationException) {
-                transformer.cancel()
+            } catch (e: Exception) {
+                if (e is CancellationException) transformer.cancel()
                 out.delete()
                 throw e
             } finally {

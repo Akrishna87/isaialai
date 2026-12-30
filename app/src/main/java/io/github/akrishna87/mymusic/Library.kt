@@ -43,7 +43,7 @@ data class Song(
             SearchText.matchesFolded(query, searchKey)
 
     companion object {
-        val ALBUM_ART_URI: Uri = Uri.parse("content://media/external/audio/albumart")
+        val ALBUM_ART_URI: Uri by lazy { Uri.parse("content://media/external/audio/albumart") }
         const val UNKNOWN_ARTIST = "Unknown artist"
         const val UNKNOWN_ALBUM = "Unknown album"
 
@@ -331,7 +331,7 @@ object LibraryGrouping {
     fun composers(songs: List<Song>): List<ComposerGroup> {
         val byName = LinkedHashMap<String, MutableList<Song>>()
         val shown = HashMap<String, String>()
-        for (s in songs) for (name in composerNames(s.composer)) {
+        for (s in songs) for (name in composerNames(s.composer).distinctBy { it.lowercase() }) {
             val k = name.lowercase()
             shown.putIfAbsent(k, name)
             byName.getOrPut(k) { ArrayList() } += s
@@ -340,12 +340,13 @@ object LibraryGrouping {
             val albums = albums(list).sortedWith(
                 compareByDescending<AlbumGroup> { a -> a.songs.maxOf { it.year } }.thenBy(collator) { it.name },
             )
-            ComposerGroup(shown.getValue(k), albums.flatMap { it.songs }, albums)
+            // Songs with no album go last; without them the group could be empty.
+            ComposerGroup(shown.getValue(k), albums.flatMap { it.songs } + list.filterNot(AlbumNames::hasAlbum), albums)
         }.sortedWith(compareBy(collator) { it.name })
     }
 
     private fun simplify(text: String): String =
-        text.lowercase().replace(Regex("[\\(\\[].*?[\\)\\]]"), "").filter { it.isLetterOrDigit() }
+        text.lowercase().replace(Regex("[\\(\\[].*?[\\)\\]]"), "").filter(Similar::isNamePart)
 
     /**
      * Songs that are on the phone more than once (e.g. saved from both WhatsApp and Telegram):

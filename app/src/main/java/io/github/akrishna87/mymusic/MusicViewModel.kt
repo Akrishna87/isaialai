@@ -622,10 +622,6 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
         selection = if (song.id in selection) selection - song.id else selection + song.id
     }
 
-    fun selectAll(list: List<Song>) {
-        selection = selection + list.map { it.id }.filter { it !in selection }
-    }
-
     fun clearSelection() {
         selection = emptyList()
     }
@@ -1027,7 +1023,7 @@ class MusicViewModel(app: Application) : AndroidViewModel(app) {
             for ((name, songs) in m3u) {
                 var file = "$PLAYLISTS_DIR/" + M3u.fileName(name)
                 var n = 2
-                while (file in files) file = "$PLAYLISTS_DIR/" + M3u.fileName("$name ($n)").also { n++ }
+                while (file in files) file = "$PLAYLISTS_DIR/" + M3u.fileName(name).removeSuffix(".m3u") + " ($n).m3u".also { n++ }
                 files[file] = M3u.write(name, songs)
             }
             val keep = (lists.flatMap { it.songIds } + recent + counts.keys + edited.keys).toSet()

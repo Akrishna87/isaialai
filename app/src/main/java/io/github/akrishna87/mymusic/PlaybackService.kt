@@ -286,8 +286,8 @@ class PlaybackService : MediaLibraryService() {
                 errorStreak++
                 if (errorStreak < player.mediaItemCount && player.hasNextMediaItem()) {
                     player.seekToNextMediaItem()
+                    // Carries on playing if it was; the last queue being reopened stays paused.
                     player.prepare()
-                    player.play()
                 }
             }
         })
@@ -416,6 +416,9 @@ class PlaybackService : MediaLibraryService() {
     private fun setSleep(minutes: Int) {
         sleepJob?.cancel()
         player.pauseAtEndOfMediaItems = false
+        // The timer before may have been part-way through its fade-out.
+        sleepFade = 1f
+        applyVolume()
         when {
             minutes > 0 -> {
                 val until = System.currentTimeMillis() + minutes * 60_000L

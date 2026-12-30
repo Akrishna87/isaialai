@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 
 /**
  * What restoring a backup (or importing playlist files) would add, with each song already found
@@ -145,10 +146,12 @@ object RefCache {
         refs.forEach { (id, r) -> o.put(id, r.toJson()) }
         val f = file(context)
         val tmp = File(f.parentFile, f.name + ".tmp")
-        tmp.writeText(o.toString())
-        if (!tmp.renameTo(f)) {
-            f.writeText(o.toString())
-            tmp.delete()
+        try {
+            tmp.writeText(o.toString())
+            if (!tmp.renameTo(f)) f.writeText(o.toString())
+        } catch (e: IOException) {
+            // The phone is full; saved again with the next backup.
         }
+        tmp.delete()
     }
 }

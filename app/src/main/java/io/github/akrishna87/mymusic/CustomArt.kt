@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import java.io.File
+import java.io.IOException
 import java.security.MessageDigest
 
 /**
@@ -54,7 +55,7 @@ object CustomArt {
 
     /**
      * Uses the picture at [image] as the cover of [songIds]: cropped to a square, at most
-     * 1200 px, saved as JPEG. Returns false if it isn't a picture that can be read. Slow: call
+     * 1200 px, saved as JPEG. Returns false if it can't be read or saved. Slow: call
      * off the main thread.
      */
     fun save(context: Context, songIds: List<String>, image: Uri): Boolean {
@@ -64,12 +65,16 @@ object CustomArt {
             square.compress(Bitmap.CompressFormat.JPEG, 90, out)
             out.toByteArray()
         }
-        val added = songIds.map { id ->
-            val name = nameFor(id)
-            val tmp = File(folder, "$name.tmp")
-            tmp.writeBytes(bytes)
-            tmp.renameTo(File(folder, "$name.jpg"))
-            name
+        val added = try {
+            songIds.map { id ->
+                val name = nameFor(id)
+                val tmp = File(folder, "$name.tmp")
+                tmp.writeBytes(bytes)
+                tmp.renameTo(File(folder, "$name.jpg"))
+                name
+            }
+        } catch (e: IOException) {
+            return false // the phone is full
         }
         synchronized(this) { names = (names ?: emptySet()) + added }
         version++

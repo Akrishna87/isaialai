@@ -1,11 +1,5 @@
 package io.github.akrishna87.mymusic.ui
 
-import android.app.Activity
-import android.os.Build
-import android.provider.MediaStore
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.IntentSenderRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,37 +12,17 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.akrishna87.mymusic.LibraryGrouping
 import io.github.akrishna87.mymusic.MusicViewModel
-import io.github.akrishna87.mymusic.Song
 
 /** Songs that are on the phone more than once, with a way to delete the extra copies. */
 @Composable
 fun DuplicatesScreen(vm: MusicViewModel) {
     val groups = remember(vm.songs) { LibraryGrouping.duplicates(vm.songs) }
-    val context = LocalContext.current
-    val deleter = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            vm.say("Deleted")
-            vm.refreshLibrary()
-        }
-    }
-    // Android asks you to confirm every delete; library songs only, Android 11 and later.
-    fun canDelete(song: Song) = Build.VERSION.SDK_INT >= 30 && song.id.toLongOrNull() != null
-    fun delete(song: Song) {
-        if (Build.VERSION.SDK_INT < 30) return
-        try {
-            val request = MediaStore.createDeleteRequest(context.contentResolver, listOf(song.uri))
-            deleter.launch(IntentSenderRequest.Builder(request.intentSender).build())
-        } catch (e: Exception) {
-            vm.say("Couldn't delete that file")
-        }
-    }
 
     Column(Modifier.fillMaxSize().background(Palette.Background)) {
         Row(
@@ -91,15 +65,15 @@ fun DuplicatesScreen(vm: MusicViewModel) {
                         IconButton(onClick = { vm.play(listOf(s), 0, from = "Duplicate songs") }) {
                             Icon(Icons.Rounded.PlayArrow, "Play the copy in $where")
                         }
-                        if (canDelete(s)) {
-                            IconButton(onClick = { delete(s) }) {
+                        if (vm.canDelete(s)) {
+                            IconButton(onClick = { vm.deleteRequest = listOf(s) }) {
                                 Icon(Icons.Rounded.DeleteOutline, "Delete the copy in $where", tint = Palette.SubText)
                             }
                         }
                     }
                 }
             }
-            if (groups.any { g -> g.copies.any { !canDelete(it) } }) {
+            if (groups.any { g -> g.copies.any { !vm.canDelete(it) } }) {
                 item {
                     Text(
                         "Copies without a delete button (in folders you added, or on older Android) can be deleted from your Files app.",
