@@ -24,10 +24,12 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
-      - name: Build the APK
+      - name: Check the emulator test scripts
+        run: bash ci/check-helpers.sh ci/*.sh
+      - name: Test and build the APK
         env:
           VERSION_CODE: ${{ github.run_number }}
-        run: ./gradlew --no-daemon --stacktrace assembleRelease
+        run: ./gradlew --no-daemon --stacktrace testReleaseUnitTest assembleRelease
       - name: Sign with Isaialai's own key
         env:
           SIGNING_PASSPHRASE: ${{ secrets.SIGNING_PASSPHRASE }}
