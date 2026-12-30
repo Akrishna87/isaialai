@@ -8,7 +8,6 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
-import java.net.SocketException
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.security.SecureRandom
@@ -112,9 +111,9 @@ class CastServer(private val sources: (kind: String, id: String) -> Source?) {
                     if (headers.size > 64) return
                 }
                 respond(c.getOutputStream(), requestLine, headers)
-            } catch (e: SocketException) {
-                // the TV closed the connection (it does when seeking)
-            } catch (e: IOException) {
+            } catch (e: Exception) {
+                // The TV closed the connection (it does when seeking), the song's file has gone or can't
+                // be read any more, or the request was nonsense. Never worth crashing the app for.
             }
         }
     }

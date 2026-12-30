@@ -300,6 +300,10 @@ object BackupSettings {
             .put("effects", pick(Effects.prefs(context), Effects.BACKUP_KEYS))
     }
 
+    // How each setting is stored (the rest are text). Reading one stored as the wrong kind crashes the app.
+    private val SWITCHES = setOf("wallpaperColors", "lockScreenPlayer", "eq_enabled", Effects.KEY_EVEN_VOLUME, Effects.KEY_AUTOPLAY)
+    private val NUMBERS = setOf("sort", "eq_preset", "bass", Effects.KEY_CROSSFADE, Effects.KEY_BOOST)
+
     /** Applies settings from a backup; values of the wrong kind are skipped. */
     fun apply(context: android.content.Context, o: JSONObject) {
         fun put(prefs: android.content.SharedPreferences, from: JSONObject?, keys: List<String>) {
@@ -307,11 +311,11 @@ object BackupSettings {
             val e = prefs.edit()
             for (k in keys) {
                 if (!from.has(k)) continue
-                when (val v = from.get(k)) {
-                    is Boolean -> e.putBoolean(k, v)
-                    is Int -> e.putInt(k, limit(k, v))
-                    is Long -> e.putInt(k, limit(k, v.toInt()))
-                    is String -> e.putString(k, v.take(if (k == HiddenMusic.KEY_FOLDERS) 20_000 else 500))
+                val v = from.get(k)
+                when (k) {
+                    in SWITCHES -> if (v is Boolean) e.putBoolean(k, v)
+                    in NUMBERS -> if (v is Int) e.putInt(k, limit(k, v))
+                    else -> if (v is String) e.putString(k, v.take(if (k == HiddenMusic.KEY_FOLDERS) 20_000 else 500))
                 }
             }
             e.apply()

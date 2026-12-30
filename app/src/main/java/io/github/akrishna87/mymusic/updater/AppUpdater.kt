@@ -26,7 +26,7 @@ data class AppUpdate(
     val versionCode: Long,
     val versionName: String,
     val apkUrl: String,
-    val sha256: String?,
+    val sha256: String,
     val sizeBytes: Long,
 )
 
@@ -91,7 +91,7 @@ class AppUpdater(
                     versionCode = code,
                     versionName = json.optString("versionName", code.toString()),
                     apkUrl = base + Uri.encode(json.getString("apk")),
-                    sha256 = json.optString("sha256").ifEmpty { null },
+                    sha256 = json.getString("sha256"),
                     sizeBytes = json.optLong("size", -1),
                 )
             )
@@ -162,7 +162,7 @@ class AppUpdater(
                     }
                 }
                 val actual = digest.digest().joinToString("") { "%02x".format(it) }
-                if (update.sha256 != null && !actual.equals(update.sha256, ignoreCase = true)) {
+                if (!actual.equals(update.sha256, ignoreCase = true)) {
                     throw IOException("The download is damaged (checksum does not match)")
                 }
                 val resultIntent = Intent(context, InstallResultReceiver::class.java).setPackage(context.packageName)
