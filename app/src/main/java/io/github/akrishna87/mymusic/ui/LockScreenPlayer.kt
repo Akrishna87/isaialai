@@ -3,8 +3,6 @@ package io.github.akrishna87.mymusic.ui
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Context
-import android.os.Build
-import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -62,13 +60,7 @@ fun rememberPhoneLocked(): Boolean {
 
 /** Lets the app's window show over the lock screen (or stops it). */
 fun Activity.showOverLockScreen(on: Boolean) {
-    if (Build.VERSION.SDK_INT >= 27) {
-        setShowWhenLocked(on)
-    } else {
-        @Suppress("DEPRECATION")
-        if (on) window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
-        else window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
-    }
+    setShowWhenLocked(on)
 }
 
 /**

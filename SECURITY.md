@@ -92,8 +92,9 @@ key takes over from the old one:
 Each build tests both on an emulator (`ci/update-test.sh`).
 
 **Limit:** Android 8.0 and 8.1 don't understand key rotation and keep
-checking the old key. On those phones the old risk remains; uninstalling and
-installing a new build fixes it, but loses the app's data.
+checking the old key, so new builds need Android 9 or newer. A copy already
+installed on one of those phones gets no more updates and still has the old
+risk; uninstalling it is the only fix.
 
 ### 2. Player controls open to every app (medium)
 
@@ -154,8 +155,8 @@ issue or a commit.
    and commits both files. It refuses to run if a key already exists.
 4. The next APK build signs with the new key and runs the update test.
 
-Keep `signing/sideload.keystore`: each APK is still signed with the old key
-too, for Android 8 phones, alongside the new one.
+Keep `signing/sideload.keystore`: signing still uses it with the new key, and
+the update test needs a build signed with the old key alone.
 
 ## Reporting a problem
 

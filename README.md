@@ -298,7 +298,7 @@ A one-line-per-feature list, ready to share, is in [FEATURES.md](FEATURES.md).
   Usually they appear on their own within a few seconds.
 
 Plays whatever Android can: MP3, M4A/AAC, FLAC, Ogg/Opus, WAV and more.
-Requires Android 8.0 or newer.
+Requires Android 9 or newer.
 
 ## How it's built
 

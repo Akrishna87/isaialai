@@ -13,7 +13,8 @@ android {
 
     defaultConfig {
         applicationId = "io.github.akrishna87.mymusic"
-        minSdk = 26
+        // Android 9: older phones ignore the move to the private signing key (see SECURITY.md).
+        minSdk = 28
         targetSdk = 35
         versionCode = buildNumber
         versionName = "1.0.$buildNumber"

@@ -70,15 +70,8 @@ class AppUpdater(
     private val base get() = "https://github.com/$owner/$repo/releases/download/$tag/"
 
     /** The version code of the build that is running now. */
-    fun installedVersionCode(): Long = packageInfo().let {
-        if (Build.VERSION.SDK_INT >= 28) it.longVersionCode else legacyVersionCode(it)
-    }
-
-    @Suppress("DEPRECATION")
-    private fun packageInfo() = context.packageManager.getPackageInfo(context.packageName, 0)
-
-    @Suppress("DEPRECATION")
-    private fun legacyVersionCode(info: android.content.pm.PackageInfo) = info.versionCode.toLong()
+    fun installedVersionCode(): Long =
+        context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
 
     /** Asks GitHub whether a newer build than the one running is published. */
     suspend fun checkForUpdate(): UpdateCheck = withContext(Dispatchers.IO) {
@@ -113,9 +106,8 @@ class AppUpdater(
         else -> "Couldn't read the update information"
     }
 
-    /** On Android 8+ the user must allow this app to install apps. */
-    fun canInstall(): Boolean =
-        Build.VERSION.SDK_INT < 26 || context.packageManager.canRequestPackageInstalls()
+    /** The user must allow this app to install apps. */
+    fun canInstall(): Boolean = context.packageManager.canRequestPackageInstalls()
 
     /** Opens the Android screen where the user turns that permission on. */
     fun openInstallPermissionScreen() {

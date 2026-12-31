@@ -52,7 +52,7 @@ jobs:
           trap 'shred -u "$key" 2>/dev/null || true' EXIT
           printf '%s' "$SIGNING_PASSPHRASE" | gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 0 \
             --decrypt --output "$key" signing/release.keystore.gpg
-          # Older Android (before 9) checks the old key; Android 9+ checks the new one, plus the
+          # Android 9+ (all the app supports) checks the new key, plus the
           # record that the old key handed over to it, so installed copies update in place.
           "$apksigner" sign --in "$built" --out Isaialai.apk \
             --v4-signing-enabled false \
